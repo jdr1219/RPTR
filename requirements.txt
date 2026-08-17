@@ -1,0 +1,8 @@
+sounddevice
+soundfile
+numpy
+requests
+faster-whisper
+torch
+torchaudio
+chatterbox-tts

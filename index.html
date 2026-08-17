@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raptor</title>
+<style>
+  :root {
+    --black: #000000;
+    --accent: #090d4d;
+    --accent-light: #1b2270;
+    --accent-glow: #2a35a8;
+    --text: #e8e8f0;
+    --muted: #5c5f78;
+    --red: #6b1f2e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: radial-gradient(ellipse at 50% 8%, var(--accent) 0%, var(--black) 70%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    padding: 30px 20px 44px;
+  }
+
+  header {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  header h1 {
+    font-size: 14px; font-weight: 700; letter-spacing: .22em; margin: 0;
+    color: var(--text);
+  }
+  header .subtitle {
+    font-size: 12px; color: var(--muted); letter-spacing: .04em;
+  }
+
+  .bubble-wrap {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    flex: 1; width: 100%;
+  }
+
+  .haze {
+    position: absolute; width: 320px; height: 320px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(42,53,168,.35) 0%, rgba(0,0,0,0) 70%);
+    filter: blur(8px);
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .bubble {
+    position: relative;
+    width: 180px; height: 180px;
+    display: block;
+    filter: drop-shadow(0 0 40px rgba(42, 53, 168, .45));
+    animation: float 6s ease-in-out infinite, breathe 4.5s ease-in-out infinite;
+    transition: filter .3s ease;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-14px); }
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+  @keyframes pulse-listen {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.13); }
+  }
+  @keyframes spin-rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes talk {
+    0%, 100% { transform: scale(1); }
+    20% { transform: scale(1.10); }
+    40% { transform: scale(0.97); }
+    60% { transform: scale(1.14); }
+    80% { transform: scale(1.02); }
+  }
+
+  .app[data-state="listening"] .bubble {
+    animation: float 6s ease-in-out infinite, pulse-listen 1s ease-in-out infinite;
+    filter: drop-shadow(0 0 70px rgba(42, 53, 168, .7));
+  }
+  .app[data-state="thinking"] .bubble {
+    animation: float 6s ease-in-out infinite, spin-rotate 2.2s linear infinite;
+  }
+  .app[data-state="speaking"] .bubble {
+    animation: float 6s ease-in-out infinite, talk 1.3s ease-in-out infinite;
+    filter: drop-shadow(0 0 80px rgba(42, 53, 168, .8));
+  }
+  .app[data-state="offline"] .bubble {
+    filter: grayscale(1) brightness(0.5);
+    animation: none;
+  }
+
+  .status {
+    margin-top: 30px; font-size: 13px; letter-spacing: .04em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%; display: inline-block;
+    margin-right: 6px; background: var(--accent-glow);
+  }
+  .app[data-state="offline"] .dot { background: var(--red); }
+
+  .captions {
+    width: 100%; max-width: 540px; min-height: 88px;
+    display: flex; flex-direction: column; gap: 8px; align-items: center;
+    text-align: center; padding: 0 12px;
+  }
+  .caption-user { color: var(--muted); font-size: 14px; }
+  .caption-ai { color: var(--text); font-size: 18px; font-weight: 600; line-height: 1.4; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bubble, .haze { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="app" id="app" data-state="idle">
+    <header>
+      <h1>RAPTOR</h1>
+      <div class="subtitle" id="subtitle">connecting to worker...</div>
+    </header>
+
+    <div class="bubble-wrap">
+      <div class="haze"></div>
+      <!-- Tie-dye orb: a SINGLE static fractal-noise texture, tinted to
+           navy (#090d4d) over black. The flow comes from slowly translating
+           + rotating an oversized copy of that fixed texture behind a
+           circular clip — the noise pattern itself never changes, so
+           there's no reshuffling "pop," just continuous drift. -->
+      <svg class="bubble" id="bubble" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="tieDye" x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="4" seed="7" stitchTiles="stitch" result="noise" />
+            <!-- Map noise luminance to navy (#090d4d = 0.035, 0.051, 0.302)
+                 with alpha driven by the noise itself for soft, uneven wisps. -->
+            <feColorMatrix in="noise" type="matrix"
+              values="0 0 0 0 0.035
+                      0 0 0 0 0.051
+                      0 0 0 0 0.302
+                      0 0 0 0.85 0" />
+          </filter>
+          <clipPath id="orbClip">
+            <circle cx="100" cy="100" r="96" />
+          </clipPath>
+          <radialGradient id="sheen" cx="34%" cy="26%" r="55%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <circle cx="100" cy="100" r="96" fill="#000000" />
+
+        <g clip-path="url(#orbClip)">
+          <g>
+            <!-- Slow wandering drift, looping back to 0,0 so there's never
+                 a jump — combined with a slower full rotation for a
+                 genuine lava-lamp-like flow. -->
+            <animateTransform attributeName="transform" type="translate"
+              additive="sum" calcMode="linear"
+              keyTimes="0;0.25;0.5;0.75;1"
+              values="0,0; 20,-16; -14,20; -18,-14; 0,0"
+              dur="24s" repeatCount="indefinite" />
+            <animateTransform attributeName="transform" type="rotate"
+              additive="sum"
+              from="0 100 100" to="360 100 100"
+              dur="70s" repeatCount="indefinite" />
+            <!-- Oversized relative to the 200x200 viewBox so drifting by
+                 ~20px never reveals a hard edge. -->
+            <rect x="-60" y="-60" width="320" height="320" filter="url(#tieDye)" />
+          </g>
+        </g>
+
+        <circle cx="100" cy="100" r="96" fill="url(#sheen)" />
+      </svg>
+    </div>
+
+    <div class="status" id="status"><span class="dot"></span>idle</div>
+    <div class="captions" id="captions"></div>
+  </div>
+
+<script>
+const app = document.getElementById('app');
+const statusEl = document.getElementById('status');
+const subtitleEl = document.getElementById('subtitle');
+const captions = document.getElementById('captions');
+
+let lastUserText = '';
+let lastReplyText = '';
+let wakePhrase = '';
+
+const STATE_LABELS = { idle: 'idle', listening: 'listening', thinking: 'thinking', speaking: 'speaking' };
+
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+function render(data) {
+  if (!data.worker_connected) {
+    app.dataset.state = 'offline';
+    statusEl.innerHTML = '<span class="dot"></span>worker not connected';
+    subtitleEl.textContent = 'run: python raptor_worker.py';
+    return;
+  }
+
+  app.dataset.state = data.state;
+  statusEl.innerHTML = `<span class="dot"></span>${STATE_LABELS[data.state] || data.state}`;
+
+  if (data.wake_phrase && data.wake_phrase !== wakePhrase) {
+    wakePhrase = data.wake_phrase;
+    subtitleEl.textContent = `listening for "${wakePhrase}"`;
+  }
+
+  if (data.last_user_text && data.last_user_text !== lastUserText) {
+    lastUserText = data.last_user_text;
+    captions.innerHTML = `<div class="caption-user">\u201c${escapeHtml(lastUserText)}\u201d</div>`;
+  }
+  if (data.last_reply_text && data.last_reply_text !== lastReplyText) {
+    lastReplyText = data.last_reply_text;
+    captions.innerHTML += `<div class="caption-ai">${escapeHtml(lastReplyText)}</div>`;
+  }
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/status');
+    const data = await res.json();
+    render(data);
+  } catch (e) {
+    app.dataset.state = 'offline';
+    statusEl.innerHTML = '<span class="dot"></span>server unreachable';
+  } finally {
+    setTimeout(poll, 400);
+  }
+}
+
+poll();
+</script>
+</body>
+</html>
